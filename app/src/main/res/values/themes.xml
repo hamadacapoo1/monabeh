@@ -1,0 +1,4 @@
+<resources><style name="T" parent="@android:style/Theme.DeviceDefault.DayNight">
+  <item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item>
+  <item name="android:colorAccent">#0A59F7</item>
+</style></resources>
