@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         root.addView(text("+", 34f, android.graphics.Color.WHITE).apply {
             gravity = Gravity.CENTER; background = round(BLUE, 32); setOnClickListener { edit(-1) }
             elevation = dp(12).toFloat(); outlineSpotShadowColor = BLUE; outlineAmbientShadowColor = BLUE
-        }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(20) })
+        }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.BOTTOM or Gravity.LEFT).apply { setMargins(dp(24), 0, 0, dp(24)) })
         val button: View = if (Updater.ready(this)) text("تثبيت", 16f, BLUE).apply { gravity = Gravity.CENTER }
             else ImageView(this).apply { setImageResource(R.drawable.update); contentDescription = "تحديث" }
         raise(button, 27)
