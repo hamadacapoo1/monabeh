@@ -71,10 +71,10 @@ class EditActivity : Activity() {
             dialog("تسمية", e) { a.label = e.text.toString().ifBlank { "المنبه" } }
         }
         colorRow(col)
-        row("مدة الرنين", "${ar(a.ring)} دقائق") {
-            val values = intArrayOf(1, 5, 10, 15, 20, 30)
-            AlertDialog.Builder(this).setTitle("مدة الرنين (دقائق)")
-                .setItems(values.map { ar(it) }.toTypedArray()) { _, i -> a.ring = values[i]; draw() }.show()
+        row("مدة الرنين", ringText(a.ring)) {
+            val values = intArrayOf(0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60)
+            AlertDialog.Builder(this).setTitle("مدة الرنين")
+                .setItems(values.map { ringText(it) }.toTypedArray()) { _, i -> a.ring = values[i]; draw() }.show()
         }
         row("مدة الغفوة", "${ar(a.snooze)} دقيقة، ${ar(a.count)} مرات") { snooze() }
         if (!isNew) col.addView(Button(this).apply {

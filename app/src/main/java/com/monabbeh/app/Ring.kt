@@ -75,7 +75,7 @@ class RingService : Service() {
 
     private fun ring(a: Alarm) {
         lock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "monabbeh:ring").apply { acquire(a.ring * 60000L + 5000) }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "monabbeh:ring").apply { acquire(ringMs(a.ring) + 5000) }
         val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         fun play(u: Uri) = MediaPlayer().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
@@ -85,7 +85,7 @@ class RingService : Service() {
             catch (e: Exception) { try { play(fallback) } catch (x: Exception) { null } }
         getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 700), 0),
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
-        handler.postDelayed({ snooze(); stopSelf() }, a.ring * 60000L)
+        handler.postDelayed({ snooze(); stopSelf() }, ringMs(a.ring))
     }
 
     private fun release() {

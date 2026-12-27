@@ -16,6 +16,16 @@ fun daysText(d: Int) = when (d) {
     else -> DAY_NAMES.filterIndexed { i, _ -> d and (1 shl DAY_IDS[i]) != 0 }.joinToString("، ")
 }
 
+// ring == 0 means 30 seconds, otherwise minutes
+fun ringMs(r: Int) = if (r == 0) 30000L else r * 60000L
+fun ringText(r: Int) = when (r) {
+    0 -> "${ar(30)} ثانية"
+    1 -> "دقيقة واحدة"
+    2 -> "دقيقتين"
+    in 3..10 -> "${ar(r)} دقائق"
+    else -> "${ar(r)} دقيقة"
+}
+
 data class Alarm(var id: Int, var h: Int = 7, var m: Int = 0, var days: Int = 254, var on: Boolean = true,
     var label: String = "المنبه", var tone: String = "", var ring: Int = 5, var snooze: Int = 10, var count: Int = 3, var color: Int = 0) {
     fun json() = JSONObject().put("id", id).put("h", h).put("m", m).put("days", days).put("on", on)
