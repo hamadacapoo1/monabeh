@@ -2,16 +2,17 @@ package com.monabbeh.app
 
 import android.app.*
 import android.content.*
+import android.content.pm.PackageInstaller
+import android.provider.Settings
 import android.net.Uri
 import android.os.*
 import android.view.*
 import android.widget.*
-import org.json.JSONObject
-import java.net.URL
 
 class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Updater.load(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
     }
     override fun onResume() { super.onResume(); draw() }
@@ -52,11 +53,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; background = round(BLUE, 32); setOnClickListener { edit(-1) }
             elevation = dp(12).toFloat(); outlineSpotShadowColor = BLUE; outlineAmbientShadowColor = BLUE
         }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(20) })
+        val button: View = if (Updater.ready(this)) text("تثبيت", 16f, BLUE).apply { gravity = Gravity.CENTER }
+            else ImageView(this).apply { setImageResource(R.drawable.update); contentDescription = "تحديث" }
+        raise(button, 27)
+        button.setPadding(dp(14), dp(14), dp(14), dp(14))
+        button.setOnClickListener { update() }
         @Suppress("RtlHardcoded")
-        root.addView(text("تحديث ⟳", 15f).apply {
-            raise(this, 22); setPadding(dp(18), dp(10), dp(18), dp(10)); setOnClickListener { update() }
-        },
-            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(20), dp(18), 0, 0) })
+        root.addView(button, FrameLayout.LayoutParams(if (Updater.ready(this)) dp(84) else dp(54), dp(54), Gravity.TOP or Gravity.LEFT)
+            .apply { setMargins(dp(20), dp(14), 0, 0) })
         setup(root)
     }
 
@@ -64,23 +68,86 @@ class MainActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
+    private var sheet: AlertDialog? = null
+
     private fun update() {
-        val repo = getString(R.string.repo)
+        if (Updater.running || Updater.ready(this)) return showUpdate()
         toast("جار البحث عن تحديث…")
-        Thread {
-            try {
-                val o = JSONObject(URL("https://api.github.com/repos/$repo/releases/latest").readText())
-                val latest = o.getString("tag_name").removePrefix("v").toLong()
-                val url = o.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
-                val mine = packageManager.getPackageInfo(packageName, 0).longVersionCode
-                runOnUiThread {
-                    if (isFinishing) return@runOnUiThread
-                    if (latest <= mine) toast("عندك أحدث إصدار")
-                    else AlertDialog.Builder(this).setTitle("يوجد تحديث جديد")
-                        .setPositiveButton("تنزيل") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                        .setNegativeButton("إلغاء", null).show()
-                }
-            } catch (e: Exception) { runOnUiThread { toast("تعذر البحث. تأكد من الإنترنت وأن المستودع Public") } }
-        }.start()
+        Updater.check(applicationContext) { error ->
+            if (isFinishing || isDestroyed) return@check
+            when {
+                error != null -> if (Updater.newer(this)) showUpdate() else toast(error)
+                Updater.newer(this) -> showUpdate()
+                else -> toast("عندك أحدث إصدار")
+            }
+        }
+    }
+
+    private fun mb(b: Long) = String.format(AR, "%.2f م.ب", b / 1048576.0)
+
+    private fun showUpdate() {
+        sheet?.dismiss()
+        val box = column().apply { setPadding(dp(24), dp(12), dp(24), dp(8)) }
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        val info = text("", 16f)
+        val action = Button(this)
+        box.addView(bar, LinearLayout.LayoutParams(-1, dp(32)))
+        box.addView(info)
+        box.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        var downloading = Updater.running
+        fun render() {
+            val percent = if (Updater.total > 0) (Updater.done * 100 / Updater.total).toInt() else 0
+            bar.progress = percent
+            val rate = if (Updater.speed >= 1048576) "${mb(Updater.speed)}/ث" else "${ar((Updater.speed / 1024).toInt())} ك.ب/ث"
+            info.text = "${ar(percent)}٪\nنزل ${mb(Updater.done)} من ${mb(Updater.total)}" +
+                if (Updater.running) "\nالسرعة: $rate" + (if (Updater.speed == 0L) " (في انتظار الاتصال)" else "") else ""
+            action.isEnabled = !Updater.running
+            action.text = when {
+                Updater.running -> "جار التحميل…"
+                Updater.ready(this) -> "تثبيت"
+                else -> "متابعة التحميل"
+            }
+        }
+        action.setOnClickListener {
+            if (Updater.ready(this)) install()
+            else { downloading = true; Updater.start(applicationContext); render() }
+        }
+        Updater.listener = {
+            render()
+            if (downloading && Updater.ready(this)) { downloading = false; draw(); install() }
+        }
+        sheet = AlertDialog.Builder(this).setTitle("تحديث المنبه").setView(box).setNegativeButton("إغلاق", null)
+            .setOnDismissListener { Updater.listener = null }.create()
+        sheet?.show()
+        if (!Updater.ready(this) && !Updater.running) { downloading = true; Updater.start(applicationContext) }
+        render()
+    }
+
+    private fun install() {
+        if (!packageManager.canRequestPackageInstalls()) {
+            toast("فعّل السماح بتثبيت التطبيقات للمنبه، وارجع دوس تثبيت")
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        try { Updater.install(this) } catch (e: Exception) { toast("تعذر التثبيت: ${e.message}") }
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        if (i.action != "install") return
+        when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (confirm != null) startActivity(confirm)
+            }
+            PackageInstaller.STATUS_SUCCESS -> {}
+            else -> toast("لم يتم التثبيت، دوس تثبيت مرة تانية")
+        }
+    }
+
+    override fun onDestroy() {
+        sheet?.dismiss()
+        super.onDestroy()
     }
 }

@@ -57,7 +57,37 @@ fun Activity.setup(v: View) {
 
 class ClockView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; strokeCap = Paint.Cap.ROUND }
+    private val prefs = c.getSharedPreferences("ui", 0)
+    private var digital = prefs.getBoolean("digital", false)
+    private val tick = Runnable { invalidate() }
+    init {
+        setOnClickListener {
+            digital = !digital
+            prefs.edit().putBoolean("digital", digital).apply()
+            invalidate()
+        }
+    }
+
+    private fun drawDigital(c: Canvas) {
+        val t = Calendar.getInstance()
+        val h = t.get(Calendar.HOUR)
+        val time = "${ar(if (h == 0) 12 else h)}:${ar(t.get(Calendar.MINUTE), 2)}:${ar(t.get(Calendar.SECOND), 2)}"
+        val half = if (t.get(Calendar.AM_PM) == Calendar.AM) "ص" else "م"
+        val yellow = if (context.dark) Color.rgb(255, 214, 10) else Color.rgb(214, 158, 0)
+        p.color = yellow; p.textSize = min(width / 6.5f, height * .4f)
+        val w = p.measureText(time)
+        val y = height / 2f + p.textSize * .35f
+        p.setShadowLayer(p.textSize * .2f, 0f, 0f, Color.argb(90, 255, 200, 0))
+        c.drawText(time, width / 2f, y, p)
+        p.textSize *= .3f
+        c.drawText(half, width / 2f - w / 2 - p.textSize, y, p)
+        p.clearShadowLayer()
+    }
+
     override fun onDraw(c: Canvas) {
+        removeCallbacks(tick)
+        postDelayed(tick, 1000)
+        if (digital) return drawDigital(c)
         val x = width / 2f; val y = height / 2f; val r = min(x, y) * .86f
         p.color = Color.rgb(30, 31, 34)
         p.setShadowLayer(r * .14f, -r * .04f, -r * .05f, if (context.dark) Color.argb(45, 255, 255, 255) else Color.WHITE)
@@ -87,6 +117,5 @@ class ClockView(c: Context) : View(c) {
         line(s / 60f, -.08f, .92f, .01f, Color.rgb(240, 70, 20))
         c.drawCircle(x, y, r * .04f, p)
         p.clearShadowLayer()
-        postInvalidateDelayed(1000)
     }
 }
