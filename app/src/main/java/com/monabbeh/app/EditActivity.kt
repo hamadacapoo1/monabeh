@@ -51,7 +51,7 @@ class EditActivity : Activity() {
         col.addView(wheels)
         fun row(title: String, value: String, click: () -> Unit) {
             val r = LinearLayout(this).apply {
-                background = round(card); setPadding(dp(20), dp(18), dp(20), dp(18))
+                raise(this); setPadding(dp(20), dp(18), dp(20), dp(18))
                 setOnClickListener { click() }
             }
             r.addView(text(title, 17f), LinearLayout.LayoutParams(0, -2, 1f))

@@ -1,4 +1,12 @@
-<resources><style name="T" parent="@android:style/Theme.DeviceDefault.DayNight">
-  <item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item>
-  <item name="android:colorAccent">#0A59F7</item>
-</style></resources>
+<resources>
+  <color name="dlg">#FFFFFF</color>
+  <style name="T" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item>
+    <item name="android:colorAccent">#2F7BF6</item>
+    <item name="android:alertDialogTheme">@style/D</item>
+  </style>
+  <style name="D" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+    <item name="android:windowBackground">@drawable/dlg</item>
+    <item name="android:colorAccent">#2F7BF6</item>
+  </style>
+</resources>
