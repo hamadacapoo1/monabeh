@@ -15,7 +15,19 @@ class MainActivity : Activity() {
         Updater.load(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
     }
-    override fun onResume() { super.onResume(); draw() }
+    private var checked = 0L
+
+    override fun onResume() {
+        super.onResume()
+        draw()
+        if (Updater.running || System.currentTimeMillis() - checked < 15 * 60000) return
+        checked = System.currentTimeMillis()
+        val had = Updater.newer(this)
+        Updater.check(applicationContext) { error ->
+            if (error != null) checked = 0
+            if (!isDestroyed && had != Updater.newer(this)) draw()
+        }
+    }
 
     private fun draw() {
         val list = Store.all(this).sortedBy { it.h * 60 + it.m }
@@ -32,14 +44,14 @@ class MainActivity : Activity() {
         col.addView(text(info, 16f).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(16)) })
         for (a in list) {
             val row = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL; raise(this)
+                gravity = Gravity.CENTER_VERTICAL; raise(this, tint = a.color)
                 setPadding(dp(20), dp(14), dp(20), dp(14))
                 setOnClickListener { edit(a.id) }
                 setOnLongClickListener { selected = mutableSetOf(a.id); draw(); true }
             }
             val t = column()
             t.addView(text(timeText(a.h, a.m), 26f))
-            t.addView(text("${a.label}، ${daysText(a.days)}", 14f, android.graphics.Color.GRAY))
+            t.addView(text("${a.label}، ${daysText(a.days)}", 14f, if (a.color == 0) android.graphics.Color.GRAY else fg))
             row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Switch(this).apply {
                 style(this)
@@ -63,6 +75,10 @@ class MainActivity : Activity() {
         @Suppress("RtlHardcoded")
         root.addView(button, FrameLayout.LayoutParams(if (Updater.ready(this)) dp(84) else dp(54), dp(54), Gravity.TOP or Gravity.LEFT)
             .apply { setMargins(dp(20), dp(14), 0, 0) })
+        @Suppress("RtlHardcoded")
+        if (Updater.newer(this)) root.addView(View(this).apply {
+            background = round(android.graphics.Color.RED, 8); elevation = dp(12).toFloat()
+        }, FrameLayout.LayoutParams(dp(14), dp(14), Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(60), dp(14), 0, 0) })
         setup(root)
     }
 
@@ -95,13 +111,13 @@ class MainActivity : Activity() {
         val col = column().apply { clipToPadding = false }
         for (a in list) {
             val row = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL; raise(this)
+                gravity = Gravity.CENTER_VERTICAL; raise(this, tint = a.color)
                 setPadding(dp(20), dp(14), dp(20), dp(14))
                 setOnClickListener { if (!chosen.remove(a.id)) chosen.add(a.id); refresh() }
             }
             val t = column().apply { alpha = if (a.on) 1f else .4f }
             t.addView(text(timeText(a.h, a.m), 26f))
-            t.addView(text("${a.label}، ${daysText(a.days)}", 14f, android.graphics.Color.GRAY))
+            t.addView(text("${a.label}، ${daysText(a.days)}", 14f, if (a.color == 0) android.graphics.Color.GRAY else fg))
             row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
             val box = CheckBox(this).apply { isClickable = false }
             boxes.add(a.id to box)

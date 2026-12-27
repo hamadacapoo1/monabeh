@@ -25,9 +25,18 @@ fun Context.cardParams() = LinearLayout.LayoutParams(-1, -2).apply {
     val side = maxOf(dp(20), (resources.displayMetrics.widthPixels - dp(560)) / 2)
     setMargins(side, dp(8), side, dp(8))
 }
-fun Context.raise(v: View, r: Int = 26) {
+val CARD_COLORS = intArrayOf(0, 0xFFE5484D.toInt(), 0xFFF76B15.toInt(), 0xFFE2A400.toInt(), 0xFF30A46C.toInt(),
+    0xFF00A2C7.toInt(), 0xFF3E63DD.toInt(), 0xFF8E4EC6.toInt(), 0xFFD6409F.toInt())
+
+fun mix(base: Int, top: Int, part: Float): Int {
+    fun m(a: Int, b: Int) = (a + (b - a) * part).toInt()
+    return Color.rgb(m(Color.red(base), Color.red(top)), m(Color.green(base), Color.green(top)), m(Color.blue(base), Color.blue(top)))
+}
+
+fun Context.raise(v: View, r: Int = 26, tint: Int = 0) {
     val colors = if (dark) intArrayOf(Color.rgb(46, 48, 53), Color.rgb(32, 33, 37))
         else intArrayOf(Color.WHITE, Color.rgb(246, 247, 250))
+    if (tint != 0) for (i in colors.indices) colors[i] = mix(colors[i], tint, if (dark) .5f else .32f)
     v.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
         cornerRadius = dp(r).toFloat()
         setStroke(dp(1), if (dark) Color.argb(28, 255, 255, 255) else Color.WHITE)

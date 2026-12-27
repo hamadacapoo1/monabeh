@@ -17,9 +17,9 @@ fun daysText(d: Int) = when (d) {
 }
 
 data class Alarm(var id: Int, var h: Int = 7, var m: Int = 0, var days: Int = 254, var on: Boolean = true,
-    var label: String = "المنبه", var tone: String = "", var ring: Int = 5, var snooze: Int = 10, var count: Int = 3) {
+    var label: String = "المنبه", var tone: String = "", var ring: Int = 5, var snooze: Int = 10, var count: Int = 3, var color: Int = 0) {
     fun json() = JSONObject().put("id", id).put("h", h).put("m", m).put("days", days).put("on", on)
-        .put("label", label).put("tone", tone).put("ring", ring).put("snooze", snooze).put("count", count)
+        .put("label", label).put("tone", tone).put("ring", ring).put("snooze", snooze).put("count", count).put("color", color)
 
     fun next(): Long {
         for (i in 0..7) {
@@ -41,7 +41,7 @@ object Store {
         return MutableList(a.length()) {
             val o = a.getJSONObject(it)
             Alarm(o.getInt("id"), o.getInt("h"), o.getInt("m"), o.getInt("days"), o.getBoolean("on"),
-                o.getString("label"), o.getString("tone"), o.getInt("ring"), o.getInt("snooze"), o.getInt("count"))
+                o.getString("label"), o.getString("tone"), o.getInt("ring"), o.getInt("snooze"), o.getInt("count"), o.optInt("color"))
         }
     }
     fun get(c: Context, id: Int) = all(c).find { it.id == id }

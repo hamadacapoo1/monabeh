@@ -70,6 +70,7 @@ class EditActivity : Activity() {
             val e = EditText(this).apply { setText(a.label) }
             dialog("تسمية", e) { a.label = e.text.toString().ifBlank { "المنبه" } }
         }
+        colorRow(col)
         row("مدة الرنين", "${ar(a.ring)} دقائق") {
             val values = intArrayOf(1, 5, 10, 15, 20, 30)
             AlertDialog.Builder(this).setTitle("مدة الرنين (دقائق)")
@@ -81,6 +82,24 @@ class EditActivity : Activity() {
             setOnClickListener { Store.delete(context, a.id); finish() }
         }, cardParams())
         setup(ScrollView(this).apply { addView(col) })
+    }
+
+    private fun colorRow(col: LinearLayout) {
+        val box = column().apply { raise(this, tint = a.color); setPadding(dp(16), dp(14), dp(16), dp(14)) }
+        box.addView(text("لون المنبه", 17f))
+        val dots = LinearLayout(this).apply { setPadding(0, dp(12), 0, 0) }
+        for (color in CARD_COLORS) {
+            val dot = text(if (color == a.color) "✓" else "", 16f, if (color == 0) fg else android.graphics.Color.WHITE)
+            dot.gravity = Gravity.CENTER
+            dot.background = round(if (color == 0) android.graphics.Color.TRANSPARENT else color, 18).apply { setStroke(dp(2), if (color == a.color) fg else android.graphics.Color.GRAY) }
+            dot.contentDescription = if (color == 0) "بدون لون" else "لون"
+            dot.setOnClickListener { a.color = color; readTime(); draw() }
+            val cell = FrameLayout(this)
+            cell.addView(dot, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            dots.addView(cell, LinearLayout.LayoutParams(0, dp(40), 1f))
+        }
+        box.addView(dots)
+        col.addView(box, cardParams())
     }
 
     private fun toneName() = if (a.tone.isEmpty()) "الافتراضية" else
