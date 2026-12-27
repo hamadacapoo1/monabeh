@@ -1,0 +1,21 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+  namespace 'com.monabbeh.app'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'com.monabbeh.app'
+    minSdk 29
+    targetSdk 33
+    versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+    versionName "1.${versionCode}"
+    resValue 'string', 'repo', System.getenv('GITHUB_REPOSITORY') ?: ''
+  }
+  signingConfigs { fixed {
+    storeFile rootProject.file('release.p12'); storeType 'pkcs12'
+    storePassword 'monabbeh123'; keyAlias 'app'; keyPassword 'monabbeh123'
+  } }
+  buildTypes { release { signingConfig signingConfigs.fixed } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  kotlinOptions { jvmTarget = '17' }
+  lint { checkReleaseBuilds false }
+}
