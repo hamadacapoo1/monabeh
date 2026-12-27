@@ -19,6 +19,7 @@ class MainActivity : Activity() {
 
     private fun draw() {
         val list = Store.all(this).sortedBy { it.h * 60 + it.m }
+        selected?.let { return drawSelection(list, it) }
         val col = column().apply { setPadding(0, dp(16), 0, dp(100)) }
         col.addView(text("المنبه", 28f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         col.addView(ClockView(this), LinearLayout.LayoutParams(-1, dp(340)))
@@ -34,6 +35,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL; raise(this)
                 setPadding(dp(20), dp(14), dp(20), dp(14))
                 setOnClickListener { edit(a.id) }
+                setOnLongClickListener { selected = mutableSetOf(a.id); draw(); true }
             }
             val t = column()
             t.addView(text(timeText(a.h, a.m), 26f))
@@ -62,6 +64,75 @@ class MainActivity : Activity() {
         root.addView(button, FrameLayout.LayoutParams(if (Updater.ready(this)) dp(84) else dp(54), dp(54), Gravity.TOP or Gravity.LEFT)
             .apply { setMargins(dp(20), dp(14), 0, 0) })
         setup(root)
+    }
+
+    private var selected: MutableSet<Int>? = null
+
+    private fun drawSelection(list: List<Alarm>, chosen: MutableSet<Int>) {
+        chosen.retainAll(list.map { it.id }.toSet())
+        val page = column()
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(24), dp(18), dp(24), dp(14)) }
+        top.addView(text("✕", 26f).apply { setPadding(0, 0, dp(20), 0); setOnClickListener { selected = null; draw() } })
+        val head = text("", 24f)
+        top.addView(head)
+        page.addView(top)
+
+        fun tool(name: String, icon: Int, click: () -> Unit) = column().apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
+            addView(ImageView(context).apply { setImageResource(icon); setColorFilter(fg) })
+            addView(text(name, 13f).apply { gravity = Gravity.CENTER })
+            setOnClickListener { click() }
+        }
+        val boxes = mutableListOf<Pair<Int, CheckBox>>()
+        lateinit var delete: View
+        fun refresh() {
+            head.text = if (chosen.isEmpty()) "لم تحدد أي عنصر" else "تم تحديد ${ar(chosen.size)}"
+            boxes.forEach { (id, box) -> box.isChecked = id in chosen }
+            delete.isEnabled = chosen.isNotEmpty()
+            delete.alpha = if (chosen.isEmpty()) .35f else 1f
+        }
+
+        val col = column().apply { clipToPadding = false }
+        for (a in list) {
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; raise(this)
+                setPadding(dp(20), dp(14), dp(20), dp(14))
+                setOnClickListener { if (!chosen.remove(a.id)) chosen.add(a.id); refresh() }
+            }
+            val t = column().apply { alpha = if (a.on) 1f else .4f }
+            t.addView(text(timeText(a.h, a.m), 26f))
+            t.addView(text("${a.label}، ${daysText(a.days)}", 14f, android.graphics.Color.GRAY))
+            row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+            val box = CheckBox(this).apply { isClickable = false }
+            boxes.add(a.id to box)
+            row.addView(box)
+            col.addView(row, cardParams())
+        }
+        page.addView(ScrollView(this).apply { addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val bar = LinearLayout(this)
+        delete = tool("حذف", R.drawable.trash) {
+            AlertDialog.Builder(this).setTitle("حذف المنبهات المحددة؟")
+                .setPositiveButton("حذف") { _, _ ->
+                    chosen.forEach { Store.delete(this, it) }
+                    selected = null; draw()
+                }
+                .setNegativeButton("إلغاء", null).show()
+        }
+        bar.addView(delete, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(tool("تحديد الكل", R.drawable.all) {
+            if (chosen.size == list.size) chosen.clear() else chosen.addAll(list.map { it.id })
+            refresh()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(bar)
+        refresh()
+        setup(page)
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (selected != null) { selected = null; draw() } else super.onBackPressed()
     }
 
     private fun edit(id: Int) = startActivity(Intent(this, EditActivity::class.java).putExtra("id", id))
