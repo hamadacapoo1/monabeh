@@ -103,7 +103,16 @@ class MainActivity : Activity() {
     private var selected: MutableSet<Int>? = null
     private var tab = 0
 
-    private fun openTab(i: Int) { tab = i; draw() }
+    private fun openTab(i: Int) {
+        tab = i
+        draw()
+        if (i == 2 && checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf("android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"), 2)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        if (code == 2) draw()
+    }
 
     override fun onSaveInstanceState(out: Bundle) { out.putInt("tab", tab); super.onSaveInstanceState(out) }
 

@@ -3,6 +3,9 @@ package com.monabbeh.app
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.*
+import android.os.Bundle
 import android.media.RingtoneManager
 import android.net.Uri
 import android.graphics.*
@@ -134,28 +137,68 @@ fun Activity.prayerPage(): View {
     return ScrollView(this).apply { addView(col) }
 }
 
-class CompassView(context: Context) : View(context), SensorEventListener {
+class CompassView(context: Context) : View(context), SensorEventListener, LocationListener {
     private val sensors = context.getSystemService(SensorManager::class.java)
-    private val sensor: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    private val magnetic = sensors.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null
+    // without a magnetometer the gyroscope (if any) only tracks turning after the user aligns the dial
+    private val sensor: Sensor? = sensors.getDefaultSensor(
+        if (magnetic) Sensor.TYPE_ROTATION_VECTOR else Sensor.TYPE_GAME_ROTATION_VECTOR)
+    private var yaw = 0f
+    private var offset = 0f
+    private var lastTouch = 0f
+    private var dragged = 0f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private var heading: Float? = null
     private var weak = false
-    private val declination = GeomagneticField(LAT.toFloat(), LON.toFloat(), 0f, System.currentTimeMillis()).declination
-    private val qibla: Float
+    // Tanta until the device reports its own position
+    private var myLat = LAT
+    private var myLon = LON
+    private var located = false
+    private var walking = false
+    private var declination = 0f
+    private var qibla = 0f
+    private val locations = context.getSystemService(LocationManager::class.java)
 
-    init {
-        val a = Math.toRadians(LAT)
+    init { place(LAT, LON) }
+
+    private fun place(latitude: Double, longitude: Double) {
+        myLat = latitude
+        myLon = longitude
+        declination = GeomagneticField(latitude.toFloat(), longitude.toFloat(), 0f, System.currentTimeMillis()).declination
+        val a = Math.toRadians(latitude)
         val b = Math.toRadians(21.4225)
-        val diff = Math.toRadians(39.8262 - LON)
+        val diff = Math.toRadians(39.8262 - longitude)
         qibla = ((Math.toDegrees(atan2(sin(diff), cos(a) * tan(b) - sin(a) * cos(diff))) + 360) % 360).toFloat()
+    }
+
+    override fun onLocationChanged(location: Location) {
+        located = true
+        place(location.latitude, location.longitude)
+        // GPS knows the direction only while moving: the top of the device must face forward
+        walking = location.provider == LocationManager.GPS_PROVIDER && location.hasBearing() && location.speed > 0.8f
+        if (!magnetic && walking) setHeading(location.bearing)
+        invalidate()
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) {}
+
+    private fun gps(start: Boolean) {
+        locations.removeUpdates(this)
+        if (!start || context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != PackageManager.PERMISSION_GRANTED) return
+        for (name in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            if (name in locations.allProviders) locations.requestLocationUpdates(name, 1000L, 0f, this)
+        }
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
+        gps(visibility == VISIBLE)
         sensors.unregisterListener(this)
         if (visibility == VISIBLE && sensor != null) sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
     }
-    override fun onDetachedFromWindow() { sensors.unregisterListener(this); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { gps(false); sensors.unregisterListener(this); super.onDetachedFromWindow() }
     override fun onAccuracyChanged(s: Sensor?, accuracy: Int) { weak = accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -170,17 +213,80 @@ class CompassView(context: Context) : View(context), SensorEventListener {
         }
         SensorManager.remapCoordinateSystem(m, x, y, out)
         val values = SensorManager.getOrientation(out, FloatArray(3))
-        heading = (Math.toDegrees(values[0].toDouble()).toFloat() + declination + 360) % 360
+        yaw = Math.toDegrees(values[0].toDouble()).toFloat()
+        if (magnetic) heading = (yaw + declination + 360) % 360
+        else if (heading != null) heading = (yaw + offset + 720) % 360
         invalidate()
+    }
+
+    // sun azimuth (degrees from north) and elevation over Tanta right now
+    private fun sun(): Pair<Float, Float> {
+        val d = System.currentTimeMillis() / 86400000.0 - 10957.5
+        val g = Math.toRadians((357.529 + 0.98560028 * d) % 360)
+        val q = (280.459 + 0.98564736 * d) % 360
+        val l = Math.toRadians(q + 1.915 * sin(g) + 0.020 * sin(2 * g))
+        val e = Math.toRadians(23.439 - 0.00000036 * d)
+        val decl = asin(sin(e) * sin(l))
+        val eqt = (q / 15 - Math.toDegrees(atan2(cos(e) * sin(l), cos(l))) / 15 + 36) % 24 - 12
+        val hours = (System.currentTimeMillis() % 86400000L) / 3600000.0
+        val angle = Math.toRadians((hours + myLon / 15 + eqt - 12) * 15)
+        val lat = Math.toRadians(myLat)
+        val azimuth = Math.toDegrees(atan2(sin(angle), cos(angle) * sin(lat) - tan(decl) * cos(lat))) + 180
+        val height = Math.toDegrees(asin(sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(angle)))
+        return ((azimuth + 360) % 360).toFloat() to height.toFloat()
+    }
+
+    private fun setHeading(value: Float) {
+        heading = (value + 720) % 360
+        offset = value - yaw
+        invalidate()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (magnetic) return false
+        val a = Math.toDegrees(atan2(event.x - width / 2f, height / 2f - event.y).toDouble()).toFloat()
+        val delta = ((a - lastTouch + 540) % 360) - 180
+        lastTouch = a
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> dragged = 0f
+            MotionEvent.ACTION_MOVE -> {
+                dragged += abs(delta)
+                if (dragged > 4) setHeading((heading ?: 0f) - delta)
+            }
+            MotionEvent.ACTION_UP -> {
+                val (azimuth, height) = sun()
+                if (dragged <= 4 && height > 0) setHeading(azimuth)
+            }
+        }
+        return true
+    }
+
+    private fun kaaba(c: Canvas, x: Float, y: Float, s: Float) {
+        fun face(color: Int, vararg v: Float) {
+            val path = Path()
+            path.moveTo(x + v[0] * s, y + v[1] * s)
+            for (i in 2 until v.size step 2) path.lineTo(x + v[i] * s, y + v[i + 1] * s)
+            path.close()
+            p.color = color
+            c.drawPath(path, p)
+        }
+        val gold = Color.rgb(212, 175, 55)
+        face(Color.rgb(18, 18, 18), -1f, -.6f, .35f, -.6f, .35f, 1f, -1f, 1f)   // front
+        face(Color.rgb(45, 45, 45), .35f, -.6f, 1f, -.95f, 1f, .65f, .35f, 1f)  // side
+        face(Color.rgb(70, 70, 70), -1f, -.6f, -.35f, -.95f, 1f, -.95f, .35f, -.6f) // roof
+        face(gold, -1f, -.3f, .35f, -.3f, .35f, -.08f, -1f, -.08f)              // kiswa band
+        face(gold, .35f, -.3f, 1f, -.65f, 1f, -.43f, .35f, -.08f)
+        face(gold, -.2f, .3f, .15f, .3f, .15f, .93f, -.2f, .93f)                // door
     }
 
     override fun onDraw(c: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
-        val r = min(cx, cy * .7f) * .85f
+        val r = min(cx, cy * .7f) * .75f
         val h = heading ?: 0f
         val off = ((qibla - h + 540) % 360) - 180
         val aligned = heading != null && abs(off) < 4
+        val (sunAt, sunHeight) = sun()
         p.style = Paint.Style.FILL
         p.color = Color.rgb(30, 31, 34)
         p.setShadowLayer(r * .12f, 0f, r * .05f, Color.argb(150, 0, 0, 0))
@@ -202,11 +308,17 @@ class CompassView(context: Context) : View(context), SensorEventListener {
         c.rotate(qibla, cx, cy)
         p.color = if (aligned) Color.rgb(48, 200, 110) else YELLOW
         p.strokeWidth = r * .03f
-        c.drawLine(cx, cy, cx, cy - r * .5f, p)
-        // Kaaba marker
-        c.drawRect(cx - r * .08f, cy - r * .66f, cx + r * .08f, cy - r * .5f, p)
-        p.color = Color.BLACK
-        c.drawRect(cx - r * .065f, cy - r * .645f, cx + r * .065f, cy - r * .515f, p)
+        c.drawLine(cx, cy, cx, cy - r * .42f, p)
+        c.save()
+        c.rotate(h - qibla, cx, cy - r * .55f) // keep the Kaaba upright
+        kaaba(c, cx, cy - r * .55f, r * .13f)
+        c.restore()
+        c.rotate(-qibla, cx, cy)
+        if (!magnetic && sunHeight > 0) {
+            c.rotate(sunAt, cx, cy)
+            p.color = Color.rgb(255, 200, 0)
+            c.drawCircle(cx, cy - r * 1.03f, r * .06f, p)
+        }
         c.restore()
         // fixed pointer: top of the device
         p.color = BLUE
@@ -218,7 +330,8 @@ class CompassView(context: Context) : View(context), SensorEventListener {
         p.color = if (aligned) Color.rgb(48, 180, 100) else context.fg
         p.textSize = r * .1f
         val message = when {
-            sensor == null -> "الجهاز لا يحتوي على حساس بوصلة"
+            !magnetic && heading == null && sunHeight > 0 -> "وجّه أعلى الجهاز ناحية الشمس واضغط هنا"
+            !magnetic && heading == null -> "لف القرص بصباعك لحد ما (ش) تبقى ناحية الشمال"
             heading == null -> "جار قراءة البوصلة…"
             aligned -> "أنت في اتجاه القبلة"
             off > 0 -> "لف يمين ${ar(off.roundToInt())}°"
@@ -226,8 +339,14 @@ class CompassView(context: Context) : View(context), SensorEventListener {
         }
         c.drawText(message, cx, cy + r * 1.22f, p)
         p.textSize = r * .075f
-        c.drawText("القبلة من طنطا: ${ar(qibla.roundToInt())}° من الشمال", cx, cy + r * 1.38f, p)
-        if (weak) c.drawText("حرك الجهاز على شكل رقم ٨ للمعايرة", cx, cy + r * 1.52f, p)
+        c.drawText("القبلة من ${if (located) "موقعك" else "طنطا"}: ${ar(qibla.roundToInt())}° من الشمال", cx, cy + r * 1.38f, p)
+        if (!magnetic) {
+            c.drawText(if (sensor == null) "لو لفيت الجهاز، اضبط الاتجاه تاني" else "بدون حساس بوصلة: اضبط مرة ولف الجهاز",
+                cx, cy + r * 1.52f, p)
+            c.drawText(if (walking) "الاتجاه من الـ GPS" else "امشي كام خطوة وأعلى الجهاز لقدام عشان الـ GPS يظبط", cx, cy + r * 1.8f, p)
+            c.drawText("الظل بيبقى عكس الشمس. ما تبصش للشمس مباشرة", cx, cy + r * 1.66f, p)
+        }
+        if (magnetic && weak) c.drawText("حرك الجهاز على شكل رقم ٨ للمعايرة", cx, cy + r * 1.52f, p)
     }
 }
 
