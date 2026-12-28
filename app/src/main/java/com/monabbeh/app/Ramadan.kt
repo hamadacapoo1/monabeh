@@ -59,8 +59,16 @@ fun Activity.imsakiyaPage(): View {
     fun row(cells: List<String>, color: Int, tint: Int = 0) {
         val line = LinearLayout(this).apply { setPadding(dp(8), dp(12), dp(8), dp(12)); raise(this, 16, tint) }
         cells.forEachIndexed { i, s ->
-            line.addView(text(s, 13f, color).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(0, -2, if (i == 1) 1.6f else 1f))
+            // Fajr (column 2) and Maghrib (column 5) mark the start and end of the fast
+            val mark = when (i) { 2 -> Color.rgb(0, 145, 190); 5 -> Color.rgb(222, 95, 20); else -> 0 }
+            val cell = text(s, if (mark != 0) 15f else 13f, if (mark != 0) Color.WHITE else color)
+            cell.gravity = Gravity.CENTER
+            if (mark != 0) {
+                cell.background = round(mark, 10)
+                cell.setTypeface(null, android.graphics.Typeface.BOLD)
+                cell.setPadding(0, dp(3), 0, dp(3))
+            }
+            line.addView(cell, LinearLayout.LayoutParams(0, -2, if (i == 1) 1.6f else 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         col.addView(line, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(4), dp(10), dp(4)) })
     }
