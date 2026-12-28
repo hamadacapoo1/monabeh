@@ -37,7 +37,10 @@ class MainActivity : Activity() {
             val page: View = when (tab) {
                 1 -> prayerPage()
                 2 -> CompassView(this)
-                else -> timerPage()
+                3 -> timerPage()
+                4 -> imsakiyaPage()
+                5 -> hijriPage { draw() }
+                else -> countdownPage()
             }
             return setup(withTabs(page, tab, ::openTab))
         }

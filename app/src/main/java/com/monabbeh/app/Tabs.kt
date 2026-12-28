@@ -19,13 +19,14 @@ fun Activity.withTabs(content: View, tab: Int, pick: (Int) -> Unit): View {
     val root = column()
     root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
     val bar = LinearLayout(this).apply { setPadding(0, dp(8), 0, dp(8)) }
-    val names = listOf("المنبه", "مواقيت الصلاة", "البوصلة", "المؤقت")
-    val icons = listOf(R.drawable.t_alarm, R.drawable.t_pray, R.drawable.t_compass, R.drawable.t_timer)
-    for (i in 0..3) {
+    val names = listOf("المنبه", "مواقيت الصلاة", "البوصلة", "المؤقت", "الإمساكية", "الهجري", "رمضان")
+    val icons = listOf(R.drawable.t_alarm, R.drawable.t_pray, R.drawable.t_compass, R.drawable.t_timer,
+        R.drawable.t_imsak, R.drawable.t_hijri, R.drawable.t_count)
+    for (i in names.indices) {
         val color = if (i == tab) BLUE else Color.GRAY
         val item = column().apply { gravity = Gravity.CENTER; setOnClickListener { pick(i) } }
         item.addView(ImageView(this).apply { setImageResource(icons[i]); setColorFilter(color) })
-        item.addView(text(names[i], 12f, color).apply { gravity = Gravity.CENTER })
+        item.addView(text(names[i], 11f, color).apply { gravity = Gravity.CENTER })
         bar.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
     }
     root.addView(bar)
@@ -33,7 +34,7 @@ fun Activity.withTabs(content: View, tab: Int, pick: (Int) -> Unit): View {
 }
 
 // Egyptian General Authority of Survey method (Fajr 19.5°, Isha 17.5°); returns epoch millis
-private fun prayerTimes(day: Calendar): List<Long> {
+fun prayerTimes(day: Calendar): List<Long> {
     val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     utc.clear()
     utc.set(day.get(Calendar.YEAR), day.get(Calendar.MONTH), day.get(Calendar.DAY_OF_MONTH))
@@ -55,18 +56,18 @@ private fun prayerTimes(day: Calendar): List<Long> {
         noon + span(angle(0.833)), noon + span(angle(17.5))).map { midnight + (it * 60).roundToLong() * 60000 }
 }
 
-private fun clockText(at: Long): String {
+fun clockText(at: Long): String {
     val c = Calendar.getInstance(TimeZone.getTimeZone("Africa/Cairo"))
     c.timeInMillis = at
     return timeText(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
 }
 
-private fun duration(ms: Long): String {
+fun duration(ms: Long): String {
     val s = (ms + 999) / 1000
     return "${ar((s / 3600).toInt(), 2)}:${ar((s / 60 % 60).toInt(), 2)}:${ar((s % 60).toInt(), 2)}"
 }
 
-private fun View.everySecond(block: () -> Unit) {
+fun View.everySecond(block: () -> Unit) {
     val tick = object : Runnable {
         override fun run() { block(); postDelayed(this, 1000) }
     }
