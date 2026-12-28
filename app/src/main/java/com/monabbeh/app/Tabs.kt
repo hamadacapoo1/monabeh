@@ -288,23 +288,45 @@ class CompassView(context: Context) : View(context), SensorEventListener, Locati
         val aligned = heading != null && abs(off) < 4
         val (sunAt, sunHeight) = sun()
         p.style = Paint.Style.FILL
-        p.color = Color.rgb(30, 31, 34)
-        p.setShadowLayer(r * .12f, 0f, r * .05f, Color.argb(150, 0, 0, 0))
+        // raised body: drop shadow, metal bezel, dark band and sunken face
+        p.color = Color.rgb(90, 92, 98)
+        p.setShadowLayer(r * .16f, r * .04f, r * .1f, Color.argb(190, 0, 0, 0))
         c.drawCircle(cx, cy, r, p)
         p.clearShadowLayer()
+        fun disc(radius: Float, from: Int, to: Int) {
+            p.shader = LinearGradient(cx - radius * .7f, cy - radius * .7f, cx + radius * .7f, cy + radius * .7f, from, to, Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, radius, p)
+            p.shader = null
+        }
+        disc(r, Color.rgb(235, 238, 244), Color.rgb(70, 72, 80))
+        disc(r * .96f, Color.rgb(34, 36, 42), Color.rgb(62, 66, 76))
+        disc(r * .77f, Color.rgb(150, 154, 164), Color.rgb(230, 232, 238))
+        p.shader = RadialGradient(cx - r * .2f, cy - r * .25f, r, Color.rgb(56, 60, 70), Color.rgb(14, 15, 18), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r * .75f, p)
+        p.shader = null
         c.save()
         c.rotate(-h, cx, cy)
-        p.strokeWidth = r * .012f
+        p.strokeWidth = r * .01f
         for (i in 0 until 72) {
             p.color = Color.GRAY
-            c.drawLine(cx, cy - r * .95f, cx, cy - r * if (i % 18 == 0) .84f else .9f, p)
+            c.drawLine(cx, cy - r * .73f, cx, cy - r * if (i % 18 == 0) .63f else .69f, p)
             c.rotate(5f, cx, cy)
         }
-        p.textSize = r * .12f
-        listOf("ش", "ق", "ج", "غ").forEachIndexed { i, s ->
-            p.color = if (i == 0) Color.rgb(240, 70, 20) else Color.WHITE
-            c.save(); c.rotate(i * 90f, cx, cy); c.drawText(s, cx, cy - r * .68f, p); c.restore()
+        // names on the band
+        fun label(text: String, angle: Float, color: Int, size: Float) {
+            p.color = color
+            p.textSize = r * size
+            p.isFakeBoldText = true
+            c.save()
+            c.rotate(angle, cx, cy)
+            c.drawText(text, cx, cy - r * .825f, p)
+            c.restore()
+            p.isFakeBoldText = false
         }
+        listOf("شمال", "شرق", "جنوب", "غرب").forEachIndexed { i, name ->
+            label(name, i * 90f, if (i == 0) Color.rgb(255, 90, 60) else Color.WHITE, .12f)
+        }
+        label("القبلة", qibla, Color.rgb(255, 205, 40), .12f)
         c.rotate(qibla, cx, cy)
         p.color = if (aligned) Color.rgb(48, 200, 110) else YELLOW
         p.strokeWidth = r * .03f
@@ -331,7 +353,7 @@ class CompassView(context: Context) : View(context), SensorEventListener, Locati
         p.textSize = r * .1f
         val message = when {
             !magnetic && heading == null && sunHeight > 0 -> "وجّه أعلى الجهاز ناحية الشمس واضغط هنا"
-            !magnetic && heading == null -> "لف القرص بصباعك لحد ما (ش) تبقى ناحية الشمال"
+            !magnetic && heading == null -> "لف القرص بصباعك لحد ما كلمة شمال تبقى ناحية الشمال"
             heading == null -> "جار قراءة البوصلة…"
             aligned -> "أنت في اتجاه القبلة"
             off > 0 -> "لف يمين ${ar(off.roundToInt())}°"
