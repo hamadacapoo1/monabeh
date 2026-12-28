@@ -39,8 +39,7 @@ class MainActivity : Activity() {
                 2 -> CompassView(this)
                 3 -> timerPage()
                 4 -> imsakiyaPage()
-                5 -> hijriPage { draw() }
-                else -> countdownPage()
+                else -> hijriPage { draw() }
             }
             return setup(withTabs(page, tab, ::openTab))
         }
@@ -90,6 +89,11 @@ class MainActivity : Activity() {
         @Suppress("RtlHardcoded")
         if (Updater.newer(this)) root.addView(View(this).apply {
             background = round(android.graphics.Color.RED, 8); elevation = dp(12).toFloat()
+            startAnimation(android.view.animation.AlphaAnimation(1f, 0f).apply {
+                duration = 600
+                repeatMode = android.view.animation.Animation.REVERSE
+                repeatCount = android.view.animation.Animation.INFINITE
+            })
         }, FrameLayout.LayoutParams(dp(14), dp(14), Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(60), dp(14), 0, 0) })
         setup(withTabs(root, tab, ::openTab))
     }

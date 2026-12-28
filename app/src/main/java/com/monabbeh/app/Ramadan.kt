@@ -80,13 +80,15 @@ fun Activity.imsakiyaPage(): View {
 }
 
 fun Activity.hijriPage(refresh: () -> Unit): View {
-    val col = column()
+    val col = column().apply { clipToPadding = false }
     col.addView(heading("التاريخ الهجري"))
     val now = today()
     val h = hijri(now)
-    col.addView(center(ar(h.day), 96f, GOLD))
+    col.addView(center(ar(h.day), 72f, GOLD))
     col.addView(center("${MONTHS[h.month]} ${ar(h.year)} هـ", 30f))
     col.addView(center(format(now, "EEEE d MMMM yyyy"), 18f, Color.GRAY))
+    col.addView(countdown(), cardParams())
+    col.addView(ward(), cardParams())
     col.addView(center("لو التاريخ مختلف عن رؤية دار الإفتاء، عدله من هنا:", 14f, Color.GRAY).apply { setPadding(0, dp(32), 0, dp(8)) })
     val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
     for ((label, step) in listOf("يوم -" to -1, "يوم +" to 1)) {
@@ -103,10 +105,10 @@ fun Activity.hijriPage(refresh: () -> Unit): View {
     return ScrollView(this).apply { addView(col) }
 }
 
-fun Activity.countdownPage(): View {
-    val col = column().apply { gravity = Gravity.CENTER }
+private fun Activity.countdown(): View {
+    val col = column()
     val head = center("", 26f, GOLD)
-    val big = center("", 96f)
+    val big = center("", 56f)
     val unit = center("", 24f)
     val clock = center("", 36f).apply { textDirection = View.TEXT_DIRECTION_LTR }
     val date = center("", 16f, Color.GRAY)
@@ -126,4 +128,45 @@ fun Activity.countdownPage(): View {
         date.text = "أول رمضان: ${format(start, "EEEE d MMMM yyyy")} (تقديري)"
     }
     return col
+}
+
+// surah and ayah where each juz starts
+private val JUZ = ("الفاتحة 1,البقرة 142,البقرة 253,آل عمران 93,النساء 24,النساء 148,المائدة 82,الأنعام 111,الأعراف 88,الأنفال 41," +
+    "التوبة 93,هود 6,يوسف 53,الحجر 1,الإسراء 1,الكهف 75,الأنبياء 1,المؤمنون 1,الفرقان 21,النمل 56," +
+    "العنكبوت 46,الأحزاب 31,يس 28,الزمر 32,فصلت 47,الأحقاف 1,الذاريات 31,المجادلة 1,الملك 1,النبأ 1").split(",")
+private val TASKS = listOf("أذكار الصباح", "أذكار المساء", "صلاة التراويح", "قيام الليل", "صدقة اليوم")
+
+private fun juzStart(i: Int) = JUZ[i].substringBeforeLast(' ') + " (آية " + ar(JUZ[i].substringAfterLast(' ').toInt()) + ")"
+
+private fun Activity.ward(): View {
+    val prefs = getSharedPreferences("ward", 0)
+    val box = column().apply { raise(this); setPadding(dp(16), dp(14), dp(16), dp(14)) }
+    val h = hijri(today())
+    val year = hijri(ramadanStart()).year
+    var day = if (h.month == 8) h.day else 1
+    fun render() {
+        box.removeAllViews()
+        box.addView(center("الورد اليومي - رمضان", 22f, GOLD))
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun arrow(t: String, step: Int) = center(t, 30f, BLUE).apply {
+            setOnClickListener { day = (day - 1 + step + 30) % 30 + 1; render() }
+        }
+        nav.addView(arrow("›", -1))
+        nav.addView(center("يوم ${ar(day)} رمضان", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+        nav.addView(arrow("‹", 1))
+        box.addView(nav)
+        val end = if (day < 30) "إلى ما قبل ${juzStart(day)}" else "إلى آخر سورة الناس"
+        val items = listOf("قراءة الجزء ${ar(day)}: من ${juzStart(day - 1)} $end") + TASKS
+        items.forEachIndexed { i, name ->
+            val key = "$year-$day-$i"
+            box.addView(CheckBox(this).apply {
+                text = name; textSize = 16f; setTextColor(fg)
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                isChecked = prefs.getBoolean(key, false)
+                setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
+            })
+        }
+    }
+    render()
+    return box
 }
