@@ -54,7 +54,11 @@ object Store {
                 o.getString("label"), o.getString("tone"), o.getInt("ring"), o.getInt("snooze"), o.getInt("count"), o.optInt("color"))
         }
     }
-    fun get(c: Context, id: Int) = all(c).find { it.id == id }
+    fun get(c: Context, id: Int): Alarm? {
+        if (id != TIMER_ID) return all(c).find { it.id == id }
+        val now = Calendar.getInstance()
+        return Alarm(id, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), 0, true, "انتهى المؤقت", "", 1, 5, 0)
+    }
     private fun write(c: Context, l: List<Alarm>) = p(c).edit().putString("list", JSONArray(l.map { it.json() }).toString()).apply()
     fun save(c: Context, a: Alarm) {
         write(c, all(c).filter { it.id != a.id } + a)

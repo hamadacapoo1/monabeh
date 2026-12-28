@@ -13,6 +13,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Updater.load(this)
+        tab = b?.getInt("tab") ?: 0
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
     }
     private var checked = 0L
@@ -32,6 +33,14 @@ class MainActivity : Activity() {
     private fun draw() {
         val list = Store.all(this).sortedBy { it.h * 60 + it.m }
         selected?.let { return drawSelection(list, it) }
+        if (tab != 0) {
+            val page: View = when (tab) {
+                1 -> prayerPage()
+                2 -> CompassView(this)
+                else -> timerPage()
+            }
+            return setup(withTabs(page, tab, ::openTab))
+        }
         val col = column().apply { setPadding(0, dp(16), 0, dp(100)) }
         col.addView(text("المنبه", 28f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         col.addView(ClockView(this), LinearLayout.LayoutParams(-1, dp(340)))
@@ -79,10 +88,15 @@ class MainActivity : Activity() {
         if (Updater.newer(this)) root.addView(View(this).apply {
             background = round(android.graphics.Color.RED, 8); elevation = dp(12).toFloat()
         }, FrameLayout.LayoutParams(dp(14), dp(14), Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(60), dp(14), 0, 0) })
-        setup(root)
+        setup(withTabs(root, tab, ::openTab))
     }
 
     private var selected: MutableSet<Int>? = null
+    private var tab = 0
+
+    private fun openTab(i: Int) { tab = i; draw() }
+
+    override fun onSaveInstanceState(out: Bundle) { out.putInt("tab", tab); super.onSaveInstanceState(out) }
 
     private fun drawSelection(list: List<Alarm>, chosen: MutableSet<Int>) {
         chosen.retainAll(list.map { it.id }.toSet())
