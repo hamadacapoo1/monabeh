@@ -55,6 +55,7 @@ object Store {
         }
     }
     fun get(c: Context, id: Int): Alarm? {
+        if (Prayers.isPrayer(id)) return Prayers.alarm(c, id)
         if (id != TIMER_ID) return all(c).find { it.id == id }
         val now = Calendar.getInstance()
         return Alarm(id, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), 0, true, "انتهى المؤقت", "", 1, 5, 0)

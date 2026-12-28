@@ -2,6 +2,9 @@ package com.monabbeh.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.graphics.*
 import android.hardware.*
 import android.view.*
@@ -88,10 +91,23 @@ fun Activity.prayerPage(): View {
     col.addView(next)
     val names = listOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
     val rows = names.map { name ->
-        val row = LinearLayout(this).apply { setPadding(dp(24), dp(18), dp(24), dp(18)) }
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(14), dp(20), dp(14)) }
         val time = text("", 22f)
         row.addView(text(name, 20f), LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(time)
+        val i = names.indexOf(name)
+        val sound = text("♪", 26f, BLUE).apply {
+            gravity = Gravity.CENTER; contentDescription = "صوت منبه $name"
+            setOnClickListener { pickPrayerTone(i) }
+        }
+        val toggle = Switch(this).apply {
+            style(this); isChecked = Prayers.on(context, i)
+            setOnCheckedChangeListener { _, v -> Prayers.set(context, i, v) }
+        }
+        // sunrise is not a prayer: keep the space so the columns line up
+        if (i == 1) { sound.visibility = View.INVISIBLE; toggle.visibility = View.INVISIBLE }
+        row.addView(sound, LinearLayout.LayoutParams(dp(56), dp(40)).apply { marginStart = dp(12) })
+        row.addView(toggle)
         col.addView(row, cardParams())
         row to time
     }
@@ -270,4 +286,15 @@ fun Activity.timerPage(): View {
     render()
     page.everySecond { render() }
     return page
+}
+
+fun Activity.pickPrayerTone(i: Int) {
+    val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Uri.parse(Prayers.defaultTone(this)))
+    val old = Prayers.tone(this, i)
+    if (old.isNotEmpty()) pick.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(old))
+    startActivityForResult(pick, 300 + i)
 }

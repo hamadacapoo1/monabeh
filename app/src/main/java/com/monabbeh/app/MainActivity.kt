@@ -2,6 +2,7 @@ package com.monabbeh.app
 
 import android.app.*
 import android.content.*
+import android.media.RingtoneManager
 import android.content.pm.PackageInstaller
 import android.provider.Settings
 import android.net.Uri
@@ -13,6 +14,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Updater.load(this)
+        Prayers.NAMES.indices.forEach { Prayers.schedule(this, it) }
         tab = b?.getInt("tab") ?: 0
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
     }
@@ -252,6 +254,14 @@ class MainActivity : Activity() {
             PackageInstaller.STATUS_SUCCESS -> {}
             else -> toast("لم يتم التثبيت، دوس تثبيت مرة تانية")
         }
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        val i = req - 300
+        if (i !in Prayers.NAMES.indices || res != RESULT_OK) return
+        @Suppress("DEPRECATION")
+        val uri: Uri? = data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        Prayers.setTone(this, i, uri?.toString() ?: "")
     }
 
     override fun onDestroy() {

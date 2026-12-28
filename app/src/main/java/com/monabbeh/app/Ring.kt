@@ -13,7 +13,8 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val a = Store.get(c, i.getIntExtra("id", -1)) ?: return
         val used = i.getIntExtra("used", 0)
-        if (used == 0 && a.id != TIMER_ID) {
+        if (Prayers.isPrayer(a.id)) Prayers.schedule(c, Prayers.index(a.id))
+        else if (used == 0 && a.id != TIMER_ID) {
             if (a.days == 0) { a.on = false; Store.save(c, a) } else Store.schedule(c, a.id, a.next(), 0)
         }
         c.startForegroundService(Intent(c, RingService::class.java).putExtra("id", a.id).putExtra("used", used))
@@ -21,7 +22,10 @@ class AlarmReceiver : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Store.all(c).filter { it.on }.forEach { Store.save(c, it) } }
+    override fun onReceive(c: Context, i: Intent) { 
+        Store.all(c).filter { it.on }.forEach { Store.save(c, it) }
+        Prayers.NAMES.indices.forEach { Prayers.schedule(c, it) }
+    }
 }
 
 class RingService : Service() {
