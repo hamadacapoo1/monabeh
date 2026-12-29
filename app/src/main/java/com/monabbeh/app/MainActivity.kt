@@ -41,12 +41,14 @@ class MainActivity : Activity() {
                 2 -> CompassView(this)
                 3 -> timerPage()
                 4 -> imsakiyaPage()
-                else -> hijriPage { draw() }
+                5 -> hijriPage { draw() }
+                6 -> fastingPage()
+                else -> quranPage()
             }
             return setup(withTabs(page, tab, ::openTab))
         }
         val col = column().apply { setPadding(0, dp(16), 0, dp(100)) }
-        col.addView(text("المنبه", 28f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
+        col.addView(text("منبه رمضان", 28f).apply { setPadding(dp(24), 0, dp(24), dp(16)) })
         col.addView(ClockView(this), LinearLayout.LayoutParams(-1, dp(340)))
         val next = list.filter { it.on }.minOfOrNull { it.next() }
         val info = if (next == null) "لا توجد منبهات مفعلة" else {

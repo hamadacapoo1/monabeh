@@ -25,19 +25,20 @@ fun Activity.withTabs(content: View, tab: Int, pick: (Int) -> Unit): View {
     val root = column()
     root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
     val bar = LinearLayout(this).apply { setPadding(0, dp(8), 0, dp(8)) }
-    val names = listOf("المنبه", "مواقيت الصلاة", "البوصلة", "المؤقت", "الإمساكية", "الهجري")
+    val names = listOf("المنبه", "الصلاة", "البوصلة", "المؤقت", "الإمساكية", "الهجري", "الصيام", "المصحف")
     val icons = listOf(R.drawable.t_alarm, R.drawable.t_pray, R.drawable.t_compass, R.drawable.t_timer,
-        R.drawable.t_imsak, R.drawable.t_hijri)
+        R.drawable.t_imsak, R.drawable.t_hijri, R.drawable.t_fast, R.drawable.t_quran)
     for (i in names.indices) {
         // each tab lights up in its own color
-        val own = listOf(BLUE, 0xFF30A46C.toInt(), 0xFFF76B15.toInt(), 0xFFE5484D.toInt(), 0xFF8E4EC6.toInt(), 0xFFD69E00.toInt())[i]
+        val own = listOf(BLUE, 0xFF30A46C.toInt(), 0xFFF76B15.toInt(), 0xFFE5484D.toInt(), 0xFF8E4EC6.toInt(), 0xFFD69E00.toInt(),
+            0xFF00A2C7.toInt(), 0xFFD6409F.toInt())[i]
         val color = if (i == tab) own else Color.GRAY
         val item = column().apply { gravity = Gravity.CENTER; setOnClickListener { pick(i) } }
         item.addView(ImageView(this).apply { setImageResource(icons[i]); setColorFilter(color) })
         item.addView(text(names[i], 11f, color).apply { gravity = Gravity.CENTER })
         if (i == tab) item.background = round(Color.argb(45, Color.red(own), Color.green(own), Color.blue(own)), 20)
         item.setPadding(0, dp(6), 0, dp(6))
-        bar.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        bar.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
     }
     root.addView(bar)
     return root

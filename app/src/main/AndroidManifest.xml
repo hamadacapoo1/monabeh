@@ -11,11 +11,12 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
-  <application android:label="المنبه" android:icon="@drawable/ic" android:theme="@style/T" android:supportsRtl="true">
+  <application android:label="منبه رمضان" android:icon="@drawable/ic" android:theme="@style/T" android:supportsRtl="true">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <activity android:name=".EditActivity"/>
+    <activity android:name=".ReaderActivity"/>
     <activity android:name=".RingActivity" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:launchMode="singleTop"/>
     <service android:name=".RingService"/>
     <receiver android:name=".AlarmReceiver"/>
