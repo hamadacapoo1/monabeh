@@ -68,12 +68,35 @@ class ClockView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; strokeCap = Paint.Cap.ROUND }
     private val prefs = c.getSharedPreferences("ui", 0)
     private var digital = prefs.getBoolean("digital", false)
+    private var colorIndex = prefs.getInt("color_index", 0)
     private val tick = Runnable { invalidate() }
+
+    private val themeColors = intArrayOf(
+        0, // الافتراضي (ذهبي/أبيض)
+        0xFF2F7BF6.toInt(), // أزرق
+        0xFFE5484D.toInt(), // أحمر
+        0xFF30A46C.toInt(), // أخضر
+        0xFF8E4EC6.toInt(), // بنفسجي
+        0xFFF76B15.toInt()  // برتقالي
+    )
+
     init {
         setOnClickListener {
+            if (!digital) {
+                colorIndex = (colorIndex + 1) % themeColors.size
+                prefs.edit().putInt("color_index", colorIndex).apply()
+                invalidate()
+            } else {
+                digital = false
+                prefs.edit().putBoolean("digital", digital).apply()
+                invalidate()
+            }
+        }
+        setOnLongClickListener {
             digital = !digital
             prefs.edit().putBoolean("digital", digital).apply()
             invalidate()
+            true
         }
     }
 
@@ -113,7 +136,10 @@ class ClockView(c: Context) : View(c) {
             c.drawLine(x + sin(a) * r * from, y - cos(a) * r * from, x + sin(a) * r * to, y - cos(a) * r * to, p)
         }
         for (i in 0 until 60) line(i / 60f, if (i % 5 == 0) .86f else .9f, .96f, if (i % 5 == 0) .035f else .015f, Color.DKGRAY)
-        p.color = Color.LTGRAY; p.textSize = r * .11f
+        
+        val customColor = themeColors[colorIndex]
+        p.color = if (customColor != 0) customColor else Color.LTGRAY
+        p.textSize = r * .11f
         for (i in 1..12) {
             val a = i / 12f * 2 * PI.toFloat()
             c.drawText(ar(i), x + sin(a) * r * .73f, y - cos(a) * r * .73f + r * .04f, p)
@@ -121,10 +147,13 @@ class ClockView(c: Context) : View(c) {
         val t = Calendar.getInstance()
         p.setShadowLayer(r * .03f, r * .02f, r * .03f, Color.argb(160, 0, 0, 0))
         val s = t.get(Calendar.SECOND); val m = t.get(Calendar.MINUTE) + s / 60f
-        line((t.get(Calendar.HOUR) + m / 60f) / 12f, 0f, .55f, .035f, Color.LTGRAY)
-        line(m / 60f, 0f, .8f, .022f, Color.LTGRAY)
+        
+        val handColor = if (customColor != 0) customColor else Color.LTGRAY
+        line((t.get(Calendar.HOUR) + m / 60f) / 12f, 0f, .55f, .035f, handColor)
+        line(m / 60f, 0f, .8f, .022f, handColor)
         line(s / 60f, -.08f, .92f, .01f, Color.rgb(240, 70, 20))
         c.drawCircle(x, y, r * .04f, p)
         p.clearShadowLayer()
     }
 }
+
