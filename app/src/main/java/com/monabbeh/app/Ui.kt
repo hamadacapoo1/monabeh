@@ -70,6 +70,7 @@ class ClockView(c: Context) : View(c) {
     private var digital = prefs.getBoolean("digital", false)
     private var colorIndex = prefs.getInt("color_index", 0)
     private val tick = Runnable { invalidate() }
+    private var lastClickTime = 0L
 
     private val themeColors = intArrayOf(
         0, // الافتراضي (ذهبي/أبيض)
@@ -82,21 +83,21 @@ class ClockView(c: Context) : View(c) {
 
     init {
         setOnClickListener {
-            if (!digital) {
-                colorIndex = (colorIndex + 1) % themeColors.size
-                prefs.edit().putInt("color_index", colorIndex).apply()
-                invalidate()
-            } else {
-                digital = false
+            val clickTime = System.currentTimeMillis()
+            if (clickTime - lastClickTime < 300) {
+                // Double click detected
+                digital = !digital
                 prefs.edit().putBoolean("digital", digital).apply()
                 invalidate()
+            } else {
+                // Single click
+                if (!digital) {
+                    colorIndex = (colorIndex + 1) % themeColors.size
+                    prefs.edit().putInt("color_index", colorIndex).apply()
+                    invalidate()
+                }
             }
-        }
-        setOnLongClickListener {
-            digital = !digital
-            prefs.edit().putBoolean("digital", digital).apply()
-            invalidate()
-            true
+            lastClickTime = clickTime
         }
     }
 
@@ -105,15 +106,29 @@ class ClockView(c: Context) : View(c) {
         val h = t.get(Calendar.HOUR)
         val time = "${ar(if (h == 0) 12 else h)}:${ar(t.get(Calendar.MINUTE), 2)}:${ar(t.get(Calendar.SECOND), 2)}"
         val half = if (t.get(Calendar.AM_PM) == Calendar.AM) "ص" else "م"
-        val yellow = if (context.dark) Color.rgb(255, 214, 10) else Color.rgb(214, 158, 0)
-        p.color = yellow; p.textSize = min(width / 6.5f, height * .4f)
+        
+        p.textSize = min(width / 6.5f, height * .4f)
         val w = p.measureText(time)
         val y = height / 2f + p.textSize * .35f
-        p.setShadowLayer(p.textSize * .2f, 0f, 0f, Color.argb(90, 255, 200, 0))
-        c.drawText(time, width / 2f, y, p)
+        val x = width / 2f
+
+        // Draw White Stroke
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = max(4f, p.textSize * 0.08f)
+        p.color = Color.WHITE
+        p.setShadowLayer(p.textSize * .2f, 0f, 0f, Color.argb(120, 255, 255, 255))
+        c.drawText(time, x, y, p)
         p.textSize *= .3f
-        c.drawText(half, width / 2f - w / 2 - p.textSize, y, p)
+        c.drawText(half, x - w / 2 - p.textSize, y, p)
         p.clearShadowLayer()
+
+        // Draw Red Fill
+        p.style = Paint.Style.FILL
+        p.color = Color.RED
+        p.textSize = min(width / 6.5f, height * .4f)
+        c.drawText(time, x, y, p)
+        p.textSize *= .3f
+        c.drawText(half, x - w / 2 - p.textSize, y, p)
     }
 
     override fun onDraw(c: Canvas) {
@@ -121,6 +136,7 @@ class ClockView(c: Context) : View(c) {
         postDelayed(tick, 1000)
         if (digital) return drawDigital(c)
         val x = width / 2f; val y = height / 2f; val r = min(x, y) * .86f
+        p.style = Paint.Style.FILL
         p.color = Color.rgb(30, 31, 34)
         p.setShadowLayer(r * .14f, -r * .04f, -r * .05f, if (context.dark) Color.argb(45, 255, 255, 255) else Color.WHITE)
         c.drawCircle(x, y, r, p)
@@ -156,4 +172,3 @@ class ClockView(c: Context) : View(c) {
         p.clearShadowLayer()
     }
 }
-
