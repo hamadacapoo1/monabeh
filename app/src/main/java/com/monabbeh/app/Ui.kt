@@ -73,24 +73,22 @@ class ClockView(c: Context) : View(c) {
     private var lastClickTime = 0L
 
     private val themeColors = intArrayOf(
-        0, // الافتراضي (ذهبي/أبيض)
-        0xFF2F7BF6.toInt(), // أزرق
-        0xFFE5484D.toInt(), // أحمر
-        0xFF30A46C.toInt(), // أخضر
-        0xFF8E4EC6.toInt(), // بنفسجي
-        0xFFF76B15.toInt()  // برتقالي
+        0,
+        0xFF2F7BF6.toInt(),
+        0xFFE5484D.toInt(),
+        0xFF30A46C.toInt(),
+        0xFF8E4EC6.toInt(),
+        0xFFF76B15.toInt()
     )
 
     init {
         setOnClickListener {
             val clickTime = System.currentTimeMillis()
             if (clickTime - lastClickTime < 300) {
-                // Double click detected
                 digital = !digital
                 prefs.edit().putBoolean("digital", digital).apply()
                 invalidate()
             } else {
-                // Single click
                 if (!digital) {
                     colorIndex = (colorIndex + 1) % themeColors.size
                     prefs.edit().putInt("color_index", colorIndex).apply()
@@ -112,7 +110,6 @@ class ClockView(c: Context) : View(c) {
         val y = height / 2f + p.textSize * .35f
         val x = width / 2f
 
-        // Draw White Stroke
         p.style = Paint.Style.STROKE
         p.strokeWidth = max(4f, p.textSize * 0.08f)
         p.color = Color.WHITE
@@ -122,7 +119,6 @@ class ClockView(c: Context) : View(c) {
         c.drawText(half, x - w / 2 - p.textSize, y, p)
         p.clearShadowLayer()
 
-        // Draw Red Fill
         p.style = Paint.Style.FILL
         p.color = Color.RED
         p.textSize = min(width / 6.5f, height * .4f)
